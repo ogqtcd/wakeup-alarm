@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>기상 알람 컨트롤러</title>
@@ -167,7 +168,6 @@
   </div>
 
   <script>
-    // 1. 여기에 본인 Firebase Realtime Database URL을 넣어! (끝에 슬래시 / 없이)
     const DB_URL = "https://wakeup-alarm-be076-default-rtdb.asia-southeast1.firebasedatabase.app";
     const ROOM_PATH = `${DB_URL}/alarmRoom.json`;
 
@@ -177,7 +177,6 @@
     let cameraStream = null;
     let capturedBase64 = null;
 
-    // 삐용삐용 사이렌 사운드 생성 (외부 mp3 파일 없이도 작동)
     function playSirenBeep() {
       try {
         if (!audioCtx) {
@@ -244,7 +243,6 @@
       document.getElementById("childScreen").classList.toggle("hidden", currentRole !== "child");
     }
 
-    // 부모님: 알람 울리기
     async function startAlarm() {
       await fetch(ROOM_PATH, {
         method: "PUT",
@@ -255,9 +253,9 @@
           updatedAt: Date.now()
         })
       });
+      syncState();
     }
 
-    // 부모님: 알람 끄기
     async function stopAlarm() {
       await fetch(ROOM_PATH, {
         method: "PUT",
@@ -268,16 +266,15 @@
           updatedAt: Date.now()
         })
       });
+      syncState();
     }
 
-    // 동생: 카메라 켜고 촬영
     async function openCameraAndSnap() {
       const video = document.getElementById("cameraVideo");
       const canvas = document.getElementById("photoCanvas");
       const snapBtn = document.getElementById("snapBtn");
       const sendBtn = document.getElementById("sendPhotoBtn");
 
-      // 아직 카메라가 안 켜졌으면 스트림 열기
       if (!cameraStream) {
         try {
           cameraStream = await navigator.mediaDevices.getUserMedia({
@@ -296,7 +293,6 @@
         }
       }
 
-      // 촬영 후 용량 줄여서 base64로 변환
       const w = 480;
       const h = Math.round((video.videoHeight / (video.videoWidth || 640)) * w) || 360;
       canvas.width = w;
@@ -312,7 +308,6 @@
       snapBtn.textContent = "다시 찍기";
     }
 
-    // 동생: 인증 사진 전송 (알람 소리는 부모님이 끄기 전까지 유지!)
     async function sendProofPhoto() {
       if (!capturedBase64) return;
       const sendBtn = document.getElementById("sendPhotoBtn");
@@ -333,6 +328,7 @@
       document.getElementById("snapBtn").classList.add("hidden");
       document.getElementById("sentNotice").classList.remove("hidden");
       stopCameraStream();
+      syncState();
     }
 
     function stopCameraStream() {
@@ -342,11 +338,10 @@
       }
     }
 
-    // 실시간 상태 동기화 (1.2초 간격 폴링)
     async function syncState() {
-      if (!DB_URL.includes("firebaseio.com") || DB_URL.includes("YOUR_DATABASE_URL")) return;
+      if (!DB_URL.startsWith("https://") || DB_URL.includes("YOUR_DATABASE_URL")) return;
       try {
-        const res = await fetch(ROOM_PATH);
+        const res = await fetch(`${ROOM_PATH}?t=${Date.now()}`, { cache: "no-store" });
         const data = await res.json();
         const state = data || { status: "OFF", proofImage: null };
 
